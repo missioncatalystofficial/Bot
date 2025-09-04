@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Token Generator</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <style>
+    body{font-family:system-ui,Arial;background:#0b1220;color:#e6eef8;padding:20px}
+    .card{max-width:680px;margin:20px auto;padding:20px;border-radius:12px;background:#0f1724;border:1px solid #1f2a44}
+    input,button{width:100%;padding:10px;margin-top:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#e6eef8}
+    .row{display:flex;gap:8px}
+    .row input{flex:1}
+    button.primary{background:#22c55e;color:#052e12;font-weight:700;border:0;cursor:pointer}
+    .out{margin-top:12px;padding:10px;border-radius:8px;background:#071023;border:1px dashed #274060}
+    a.open{display:inline-block;margin-top:10px;color:#60a5fa;font-weight:700;text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Token Generator</h2>
+    <p>Token valid for today only.</p>
+
+    <label>User Limit (1-99)</label>
+    <input id="limit" type="number" value="5" min="1" max="99"/>
+
+    <div class="row">
+      <div style="flex:1">
+        <label>Days</label>
+        <input id="days" type="number" value="0" min="0" max="99"/>
+      </div>
+      <div style="flex:1">
+        <label>Hours</label>
+        <input id="hours" type="number" value="1" min="0" max="99"/>
+      </div>
+    </div>
+
+    <button class="primary" onclick="generate()">Generate</button>
+
+    <div class="out" id="out">Your link will appear here...</div>
+    <a id="openLink" class="open" target="_blank" style="display:none">🚀 Open Bot</a>
+
+    <p style="margin-top:8px;color:#9fb1d6">Bot username: <b>@Insta_hubbot</b></p>
+  </div>
+
+<script>
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const BOT = "Insta_hubbot";
+
+function encodeSimple(str){
+  const bytes = new TextEncoder().encode(str);
+  let num = 0n;
+  for(const b of bytes){ num = (num << 8n) + BigInt(b); }
+  if(num===0n) return ALPHABET[0];
+  let out = "", base = BigInt(ALPHABET.length);
+  while(num>0n){ const rem = Number(num%base); out = ALPHABET[rem]+out; num = num/base; }
+  return out;
+}
+function pad2(v){ return String(v).padStart(2,'0'); }
+
+function generate(){
+  const limit = Math.min(Math.max(parseInt(document.getElementById('limit').value||"1"),1),99);
+  const days = Math.min(Math.max(parseInt(document.getElementById('days').value||"0"),0),99);
+  const hours = Math.min(Math.max(parseInt(document.getElementById('hours').value||"1"),0),99);
+
+  const now = new Date();
+  const dd = pad2(now.getDate());
+  const mm = pad2(now.getMonth()+1);
+  const yy = String(now.getFullYear()).slice(-2);
+  const payload = `${dd}${mm}${yy}|${limit}|${days}|${hours}`;
+  const token = encodeSimple(payload);
+
+  const link = `https://t.me/${BOT}?start=token%3D${encodeURIComponent(token)}`;
+
+  // Auto-copy link (not command)
+  navigator.clipboard.writeText(link).then(()=>{
+    document.getElementById('out').textContent = "✅ Link copied to clipboard! Now click below to open bot.";
+  });
+
+  // Show open bot button
+  const a = document.getElementById('openLink');
+  a.href = link;
+  a.style.display = "inline-block";
+}
+</script>
+</body>
+</html>

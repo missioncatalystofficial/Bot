@@ -1,0 +1,187 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Premium Token Generator (Admin only)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #f3f4f7, #e2e6ea);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 30px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid #e0e0e0;
+      padding: 28px;
+      border-radius: 16px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 500px;
+      animation: fadeIn 0.4s ease-in-out;
+    }
+    h2 {
+      margin-bottom: 15px;
+      font-size: 22px;
+      color: #2c3e50;
+      text-align: center;
+    }
+    p {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    label {
+      display: block;
+      margin-top: 12px;
+      font-weight: 600;
+      font-size: 14px;
+      color: #34495e;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+      margin-top: 6px;
+      font-size: 15px;
+      transition: all 0.2s ease-in-out;
+    }
+    input:focus, textarea:focus {
+      border-color: #3b82f6;
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 18px;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(37,99,235,0.25);
+    }
+    textarea {
+      resize: none;
+      margin-top: 10px;
+      background: #f9fafb;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    #copied {
+      color: #16a34a;
+      font-size: 14px;
+      margin-top: 10px;
+      display: none;
+      text-align: center;
+      font-weight: 600;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Premium Token Generator</h2>
+    <p>Enter Telegram user ID, days and hours.<br/>Token is valid for <b>3 hours</b> to redeem.</p>
+
+    <label>Telegram User ID</label>
+    <input id="uid" type="number" placeholder="e.g. 123456789" />
+
+    <div class="row">
+      <div>
+        <label>Days</label>
+        <input id="days" type="number" value="0" />
+      </div>
+      <div>
+        <label>Hours</label>
+        <input id="hours" type="number" value="24" />
+      </div>
+    </div>
+
+    <button id="gen">Generate Token</button>
+
+    <label style="margin-top:16px">Generated Token</label>
+    <textarea id="out" rows="3" readonly></textarea>
+    <div id="copied">✅ Copied to clipboard!</div>
+  </div>
+
+  <script>
+    const SECRET_KEY = "G7r9Xm2qT5vB8zN4pL0sQwE6yH1uR3cKfVb9ZaP2"; // fixed key
+
+    function strToUint8(s){
+      return new TextEncoder().encode(s);
+    }
+
+    async function hmacHex(keyBytes, message) {
+      const cryptoKey = await crypto.subtle.importKey("raw", keyBytes, {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+      const sig = await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(message));
+      const bytes = new Uint8Array(sig);
+      return Array.from(bytes).map(b => b.toString(16).padStart(2,"0")).join("");
+    }
+
+    async function copyToClipboard(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        const msg = document.getElementById("copied");
+        msg.style.display = "block";
+        setTimeout(()=>msg.style.display="none",2500);
+      } catch (e) {
+        alert("Copy failed: " + e);
+      }
+    }
+
+    document.getElementById("gen").addEventListener("click", async () => {
+      try {
+        const uidField = document.getElementById("uid");
+        const daysField = document.getElementById("days");
+        const hoursField = document.getElementById("hours");
+
+        const uid = parseInt(uidField.value, 10);
+        const days = parseInt(daysField.value || "0", 10);
+        const hours = parseInt(hoursField.value || "0", 10);
+
+        if (!uid || uid <= 0) throw new Error("Enter a valid Telegram user id.");
+        if ((days <= 0) && (hours <= 0)) throw new Error("Duration must be > 0 (days or hours).");
+
+        const ts = Math.floor(Date.now() / 1000);
+        const payload = `${ts}|${uid}|${days}|${hours}`;
+        const keyBytes = strToUint8(SECRET_KEY);
+        const hexsig = await hmacHex(keyBytes, payload);
+        const combined = `${payload}|${hexsig}`;
+        const b64 = btoa(unescape(encodeURIComponent(combined)));
+        const finalToken = `/redeem ${b64}`;
+
+        document.getElementById("out").value = finalToken;
+        copyToClipboard(finalToken);
+
+        // reset inputs
+        uidField.value = "";
+        daysField.value = "0";
+        hoursField.value = "24";
+      } catch (err) {
+        alert(err.message || String(err));
+      }
+    });
+  </script>
+</body>
+</html>
